@@ -1,0 +1,167 @@
+# 安装宝塔面板
+
+## 使用SSH登录你的VPS，根据你VPS的系统选择下面的安装命令
+
+Centos 一键安装宝塔面板 脚本👇
+
+`yum install -y wget && wget -O install.sh http://download.bt.cn/install/install_6.0.sh && sh install.sh`
+
+Ubuntu/Debian 一键安装宝塔面板 脚本👇
+
+`wget -O install.sh http://download.bt.cn/install/install-ubuntu_6.0.sh && sudo bash install.sh`
+
+输入 `y` 回车安装
+
+执行完毕后，会显示类似下面的宝塔面板的登录信息，请保存好此信息
+
+```
+Bt-Panel: http://xxx.xxx.xx.xx:8888/xxxxxxx
+username: xxxxxxx
+password: xxxxxxxx
+```
+
+# 安装LNMP
+
+登录宝塔面板后，宝塔面板会提示你安装 PHP, MySQL, Nginx 等环境。
+
+推荐使用 PHP 7.1、MySQL 5.6、Nginx任意版本。
+
+需要一段时间才能安装完成，请等待完成。
+
+# 配置PHP
+
+打开 `宝塔面版 > 软件商店 > 你安装的PHP > 设置`，在禁用函数一栏删除 `system`、`proc_open`、`proc_get_status`、`putenv`、`pcntl_signal`。
+
+# 安装Malio主题
+
+打开 `宝塔面版 > 网站 > 添加站点`，输入你的域名，
+根目录那一行填写`/www/wwwroot/malio`点击提交
+
+---
+
+在SSH里执行下面命令👇👇👇
+
+下载SSPANEL+Malio的代码。如果你的这个网站文件夹包含原版的SSPANEL代码，请删除原版SSPANEL代码或者换个目录
+
+使用命令`cd /www/wwwroot/malio`进入你的网站文件夹名👇
+
+```bash
+git clone -b malio https://github.com/laoyu1120/Malio-Theme-for-SSPANEL.git tmp && mv tmp/.git . && rm -rf tmp && git reset --hard
+```
+
+
+使用composer安装依赖👇
+
+```bash
+wget https://getcomposer.org/installer -O composer.phar
+php composer.phar
+php composer.phar install
+```
+
+[//]:如果无报错忽略这个	"用composer安装依赖时如果内存不够的话，可以使用 `宝塔面版 &gt; 首页 &gt; Linux工具箱 &gt; Swap/虚拟内存` 增加虚拟内存"
+
+
+
+复制配置文件👇
+
+```bash
+cp config/.malio_config.example.php config/.malio_config.php
+cp config/.config.example.php config/.config.php
+cp config/.i18n.example.php config/.i18n.php
+```
+
+---
+
+打开 `宝塔面版 > 网站 > 你的网站`
+
+在 `网站目录` 里取消勾选 `防跨站攻击`，运行目录里面选择 `/public`，点击保存。
+
+在 `伪静态` 中填入下面内容，然后保存👇
+
+```nginx
+location / {
+    try_files $uri /index.php$is_args$args;
+}
+```
+
+---
+
+在SSH里的网站目录下执行，给网站文件755权限👇
+
+```bash
+cd ../
+chmod -R 755 malio/
+chown -R www:www malio/
+```
+
+# 数据库操作
+
+打开 `宝塔面版 > 数据库`，选择添加数据库，数据库名字和用户名任意写，密码建议使用随机生成的密码，点击提交即可添加数据库
+
+点击数据库名字旁边的 `导入 > 本地上传`，即可上传并导入sql文件到数据库
+
+如果你是全新安装面板，请上传并导入网站目录下的 `/sql/glzjin_all.sql`、`/sql/malio_all.sql`
+
+如果你是从其他主题迁移到Malio主题，请上传并导入网站目录下的 `/sql/malio_all.sql`、`/sql/user_subscribe_log.sql`、`/sql/detect_ban_log.sql`
+
+如果没有导入 `/sql/malio_all.sql` 的话会导致无法注册新用户
+
+将数据库user表里的全部用户的theme列改为malio，使用phpmyadmin执行这条sql语句👉 `UPDATE user SET theme='malio'`
+
+
+# 编辑 config.php
+
+将你的数据库名字，用户名和密码填入.config.php里，类似下面这样
+
+```php
+$_ENV['db_database'] = 'sspanel';			//数据库名
+$_ENV['db_username'] = 'sspanel';		//数据库用户名
+$_ENV['db_password'] = 'sspanel_password';			//用户名对应的密码
+```
+
+# 其他操作
+
+在SSH里的网站目录下执行 `php xcat createAdmin`，即可创建管理员用户。（如果你已经有了管理员用户就不用创建了）
+
+在SSH里的网站目录下执行 `php xcat initQQWry
+`，即可下载IP数据库（必须要执行这个）(如果报错执行下边这个命令👇)
+
+```
+wget -O /www/wwwroot/malio/storage/qqwry.dat https://github.com/laoyu1120/Malio-Theme-for-SSPANEL/releases/download/qqwry.dat/qqwry.dat
+
+```
+
+下载 `GeoLite2-City.mmdb` 文件放入网站目录下的 `/storage/` 目录下
+
+
+
+```
+wget -O /www/wwwroot/malio/storage/GeoLite2-City.mmdb https://github.com/laoyu1120/Malio-Theme-for-SSPANEL/releases/download/GeoLite2-City.mmdb/GeoLite2-City.mmdb
+
+```
+
+为Crisp和Chatra的跨设备恢复会话功能生成UUID，在SSH里网站目录下执行👉 `php xcat GenerateUUIDforAllUsers`
+
+# 配置定时任务
+
+执行 `crontab -e` 命令，添加以下：
+
+```
+0 0 * * * php -n /www/wwwroot/malio/xcat dailyjob
+*/1 * * * * php /www/wwwroot/malio/xcat checkjob
+*/1 * * * * php /www/wwwroot/malio/xcat syncnode
+```
+
+# 客户端下载
+
+客户端的安装包需要自行下载到 `/public/client-download/` 目录，安装包名字参考同目录下的 apps.txt 文件
+
+另外在此目录下还提供了 [[download.sh](https://github.com/sspanel-uim/ssr-download-updater)](https://github.com/sspanel-uim/ssr-download-updater) 脚本，可自动下载部分客户端。
+
+# 请仔细阅读 .malio_config.php 和 .config.php以及.i18n.php 的全部注释，进一步了解SSPANEL
+
+# 本教程已经写得很详细了，安装还出问题的话请自行解决
+
+## 继续看 [[授权说明👉](https://gitlab.com/maxitio/malio-theme-for-sspanel/wikis/%E6%8E%88%E6%9D%83%E8%AF%B4%E6%98%8E)](https://gitlab.com/maxitio/malio-theme-for-sspanel/wikis/授权说明)
+
+参考：[[sspanel 原版安装教程](https://blog.anank.ke/w/SSPanel_with_DROP_DATABASE_BT)](https://blog.anank.ke/w/SSPanel_with_DROP_DATABASE_BT)
